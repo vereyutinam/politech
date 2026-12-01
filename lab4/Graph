@@ -1,0 +1,81 @@
+package lab4;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+public class Graph {
+    public static final double WIDTH = 1000, HEIGHT = 750;
+    public static final double UNIT = 50;
+
+    private final List<Node> nodes = new ArrayList<>();
+    private final Edge[][] edges;
+    private final List<Edge> edgeList = new ArrayList<>();
+
+    public Graph(List<Node> points) {
+        int n = points.size();
+        nodes.addAll(points);
+        edges = new Edge[n][n];
+        for (int i = 0; i < n; i++) {
+            for (int j = i + 1; j < n; j++) {
+                Edge e = new Edge(nodes.get(i), nodes.get(j), Params.TAU0);
+                edges[i][j] = e;
+                edges[j][i] = e;
+                edgeList.add(e);
+            }
+        }
+    }
+
+   
+    public static Graph random(int n, Random rnd) {
+        List<Node> pts = new ArrayList<>();
+        double margin = 45;
+        double minDist = Math.min(WIDTH, HEIGHT) / (Math.sqrt(n) * 2.2);
+        for (int i = 0; i < n; i++) {
+            double x, y;
+            int tries = 0;
+            do {
+                x = margin + rnd.nextDouble() * (WIDTH - 2 * margin);
+                y = margin + rnd.nextDouble() * (HEIGHT - 2 * margin);
+                tries++;
+            } while (tries < 500 && tooClose(pts, x, y, minDist));
+            pts.add(new Node(i, x, y));
+        }
+        return new Graph(pts);
+    }
+
+    private static boolean tooClose(List<Node> pts, double x, double y, double minDist) {
+        for (Node p : pts) if (Math.hypot(p.x - x, p.y - y) < minDist) return true;
+        return false;
+    }
+
+    public int size() { return nodes.size(); }
+
+    public Node node(int i) { return nodes.get(i); }
+
+    public Edge edge(int i, int j) { return edges[i][j]; }
+
+    public double distance(int i, int j) { return edges[i][j].getLength(); }
+
+    public List<Edge> edgeList() { return edgeList; }
+
+    public void resetPheromone() {
+        for (Edge e : edgeList) {
+            e.pheromone = Params.TAU0;
+            e.deposit = 0;
+        }
+    }
+
+    public double maxPheromone() {
+        double m = 0;
+        for (Edge e : edgeList) m = Math.max(m, e.pheromone);
+        return m;
+    }
+
+    
+    public double tourLength(int[] tour) {
+        double len = 0;
+        for (int k = 0; k < tour.length; k++) len += distance(tour[k], tour[(k + 1) % tour.length]);
+        return len;
+    }
+}
