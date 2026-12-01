@@ -1,0 +1,89 @@
+package lab4;
+
+import java.util.Random;
+
+
+public class Ant {
+    public final int id;
+    private final int start;
+    private final int n;
+
+    private int current;
+    private boolean[] visited;
+    private int[] tour;      // порядок посещения городов (замкнутый маршрут)
+    private int count;
+    private double length;   // длина маршрута Lk
+
+    public Ant(int id, int start, int n) {
+        this.id = id;
+        this.start = start;
+        this.n = n;
+        reset();
+    }
+
+    
+    public void reset() {
+        visited = new boolean[n];
+        tour = new int[n];
+        current = start;
+        visited[start] = true;
+        tour[0] = start;
+        count = 1;
+        length = 0;
+    }
+
+   
+    public double[] probabilities(Graph g, Params p) {
+        double[] w = new double[n];
+        double sum = 0;
+        int free = 0;
+        for (int j = 0; j < n; j++) {
+            if (visited[j]) continue;
+            free++;
+            Edge e = g.edge(current, j);
+            w[j] = Math.pow(e.pheromone, p.alpha) * Math.pow(e.getEta(), p.beta);
+            sum += w[j];
+        }
+        if (free == 0) return w;
+        if (!(sum > 0) || Double.isInfinite(sum)) {        // страховка от нулей и переполнения
+            for (int j = 0; j < n; j++) w[j] = visited[j] ? 0 : 1.0 / free;
+            return w;
+        }
+        for (int j = 0; j < n; j++) w[j] /= sum;
+        return w;
+    }
+    
+    public int selectNext(Graph g, Params p, Random rnd) {
+        double[] pr = probabilities(g, p);
+        double r = rnd.nextDouble(), acc = 0;
+        int last = -1;
+        for (int j = 0; j < n; j++) {
+            if (pr[j] <= 0) continue;
+            acc += pr[j];
+            last = j;
+            if (r <= acc) return j;
+        }
+        return last;
+    }
+    
+    public void moveTo(Graph g, int next) {
+        length += g.distance(current, next);
+        current = next;
+        visited[next] = true;
+        tour[count++] = next;
+    }
+    
+    public void closeTour(Graph g) {
+        length += g.distance(current, start);
+    }
+
+    public void buildTour(Graph g, Params p, Random rnd) {
+        reset();
+        while (count < n) moveTo(g, selectNext(g, p, rnd));
+        closeTour(g);
+    }
+
+    public int[] getTour() { return tour; }
+
+    public double getLength() { return length; }
+}
