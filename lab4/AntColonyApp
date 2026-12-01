@@ -1,0 +1,158 @@
+package lab4;
+
+import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JSlider;
+import javax.swing.JSpinner;
+import javax.swing.SpinnerNumberModel;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+import java.awt.BorderLayout;
+import java.awt.Color;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.util.Random;
+
+
+public class AntColonyApp extends JFrame {
+    private final Random rnd = new Random();
+    private final Params params = new Params();
+    private AntColony colony;
+
+    private final GraphPanel panel = new GraphPanel();
+    private final JLabel line1 = infoLabel();
+    private final JLabel line2 = infoLabel();
+
+    private final JSpinner spN = new JSpinner(new SpinnerNumberModel(8, 4, 60, 1));
+    private final JSlider speed = new JSlider(1, 100, 30);
+
+    private final JButton stepBtn = new JButton("Шаг (цикл)");
+    private final JButton runBtn = new JButton("Старт");
+    private final JButton restartBtn = new JButton("Повторный старт");
+    private final JButton newBtn = new JButton("Новый граф");
+
+    private final Timer timer;
+    private boolean running = false;   // автоматическая работа
+    private boolean stepOnce = false;  // выполнить один цикл
+    private boolean walking = false;   // муравьи сейчас в пути
+
+    public AntColonyApp() {
+        super("Алгоритм муравьиной колонии - задача коммивояжёра");
+        setDefaultCloseOperation(EXIT_ON_CLOSE);
+
+        JPanel header = new JPanel();
+        header.setLayout(new BoxLayout(header, BoxLayout.Y_AXIS));
+        header.setBackground(new Color(230, 230, 230));
+        header.setBorder(BorderFactory.createEmptyBorder(10, 14, 10, 14));
+        header.add(line1);
+        header.add(line2);
+
+        JPanel center = new JPanel(new BorderLayout());
+        center.setBackground(new Color(242, 242, 242));
+        center.setBorder(BorderFactory.createEmptyBorder(14, 14, 14, 14));
+        center.add(panel, BorderLayout.CENTER);
+
+        JPanel bottom = new JPanel(new FlowLayout(FlowLayout.CENTER, 10, 8));
+        bottom.setBackground(new Color(238, 238, 238));
+        for (JButton b : new JButton[]{stepBtn, runBtn, restartBtn, newBtn}) {
+            b.setFont(b.getFont().deriveFont(Font.BOLD));
+            bottom.add(b);
+        }
+        bottom.add(new JLabel("   Городов:"));
+        bottom.add(spN);
+        bottom.add(new JLabel("   Скорость муравьёв:"));
+        bottom.add(speed);
+
+        add(header, BorderLayout.NORTH);
+        add(center, BorderLayout.CENTER);
+        add(bottom, BorderLayout.SOUTH);
+
+        timer = new Timer(33, e -> tick());
+        stepBtn.addActionListener(e -> {
+            if (!running) stepOnce = true;
+        });
+        runBtn.addActionListener(e -> {
+            running = !running;
+            runBtn.setText(running ? "Пауза" : "Старт");
+        });
+        restartBtn.addActionListener(e -> restart());
+        newBtn.addActionListener(e -> newGraph());
+        spN.addChangeListener(e -> newGraph());
+
+        newGraph();
+        pack();
+        setMinimumSize(getSize());
+        setLocationRelativeTo(null);
+        timer.start();
+    }
+
+    private static JLabel infoLabel() {
+        JLabel l = new JLabel(" ");
+        l.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 14));
+        l.setAlignmentX(LEFT_ALIGNMENT);
+        return l;
+    }
+
+
+    private void newGraph() {
+        int n = ((Number) spN.getValue()).intValue();
+        colony = new AntColony(Graph.random(n, rnd), params, rnd);
+        panel.setColony(colony);
+        stopRun();
+        refresh();
+    }
+
+    private void restart() {
+        colony.restart();
+        stopRun();
+        refresh();
+    }
+
+    private void stopRun() {
+        running = false;
+        stepOnce = false;
+        walking = false;
+        panel.stopAnimation();
+        runBtn.setText("Старт");
+    }
+
+    private void tick() {
+        if (colony == null || (!running && !stepOnce)) return;
+        if (!walking) {                                   // муравьи выходят из своих городов
+            colony.constructSolutions();
+            panel.startCycleAnimation();
+            walking = true;
+        }
+        if (panel.advance(speed.getValue() * 0.1)) {      // все закончили - обновляем феромон
+            colony.finishCycle();
+            walking = false;
+            stepOnce = false;
+        }
+        refresh();
+    }
+
+    private void refresh() {
+        if (colony == null) return;
+        line1.setText(String.format("Цикл: %d   Муравьёв: %d   Кратчайший путь: %s",
+                colony.getCycle(), colony.getAnts().size(), fmt(colony.getBestLength())));
+        if (walking)
+            line2.setText("Цикл " + (colony.getCycle() + 1) + ": муравьи в пути...");
+        else if (colony.getCycle() == 0)
+            line2.setText("Муравьи равномерно распределены по городам");
+        else
+            line2.setText("Цикл " + colony.getCycle() + " завершён: феромон обновлён");
+        panel.repaint();
+    }
+
+    private static String fmt(double v) {
+        return Double.isNaN(v) || Double.isInfinite(v) ? "-" : String.format("%.1f", v);
+    }
+
+    public static void main(String[] args) {
+        SwingUtilities.invokeLater(() -> new AntColonyApp().setVisible(true));
+    }
+}
