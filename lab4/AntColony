@@ -1,0 +1,76 @@
+package lab4;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+
+
+public class AntColony {
+    private final Graph graph;
+    private final Params params;
+    private final Random rnd;
+    private final List<Ant> ants = new ArrayList<>();
+
+    private int cycle = 0;                 // сколько циклов завершено
+    private double bestLength = Double.POSITIVE_INFINITY;   // длина кратчайшего найденного маршрута
+
+    public AntColony(Graph graph, Params params, Random rnd) {
+        this.graph = graph;
+        this.params = params;
+        this.rnd = rnd;
+        initAnts();
+    }
+
+    public Graph getGraph() { return graph; }
+
+    public Params getParams() { return params; }
+
+    public List<Ant> getAnts() { return ants; }
+
+    public int getCycle() { return cycle; }
+
+    public double getBestLength() { return bestLength; }
+
+
+    private void initAnts() {
+        ants.clear();
+        int n = graph.size();
+        for (int i = 0; i < n; i++) ants.add(new Ant(i, i, n));
+    }
+
+
+    public void restart() {
+        graph.resetPheromone();
+        cycle = 0;
+        bestLength = Double.POSITIVE_INFINITY;
+        initAnts();
+    }
+
+
+    public void constructSolutions() {
+        for (Ant a : ants) a.buildTour(graph, params, rnd);
+    }
+
+    public void finishCycle() {
+        for (Ant a : ants) bestLength = Math.min(bestLength, a.getLength());
+        updatePheromone();
+        cycle++;
+    }
+
+
+    public void runCycle() {
+        constructSolutions();
+        finishCycle();
+    }
+
+
+    private void updatePheromone() {
+        for (Edge e : graph.edgeList()) e.deposit = 0;
+        for (Ant a : ants) {
+            double d = params.q / a.getLength();
+            int[] t = a.getTour();
+            for (int k = 0; k < t.length; k++) graph.edge(t[k], t[(k + 1) % t.length]).deposit += d;
+        }
+        for (Edge e : graph.edgeList()) e.pheromone = Params.update(e.pheromone, e.deposit, params.rho);
+    }
+}
