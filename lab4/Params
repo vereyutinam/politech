@@ -1,0 +1,16 @@
+package lab4;
+
+
+public class Params {
+    public double alpha = 1.0;
+    public double beta = 2.0;
+    public double rho = 0.8;
+    public double q = 10;
+
+    public static final double TAU0 = 0.1;
+    private static final double TAU_MIN = 1e-9;   // защита от нуля при вычислениях
+    
+    public static double update(double tau, double deposit, double rho) {
+        return Math.max(TAU_MIN, (tau + rho * deposit) * (1 - rho));
+    }
+}
