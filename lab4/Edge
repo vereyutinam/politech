@@ -1,0 +1,27 @@
+package lab4;
+
+
+public class Edge {
+    public final Node a, b;
+    public double pheromone;
+    public double deposit;
+
+    private double length;
+    private double eta;
+
+    public Edge(Node a, Node b, double tau0) {
+        this.a = a;
+        this.b = b;
+        this.pheromone = tau0;
+        updateLength();
+    }
+
+    public void updateLength() {
+        length = Math.max(1e-9, Math.hypot(a.x - b.x, a.y - b.y) / Graph.UNIT);
+        eta = 1.0 / length;
+    }
+
+    public double getLength() { return length; }
+
+    public double getEta() { return eta; }
+}
